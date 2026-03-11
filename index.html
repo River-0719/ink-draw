@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>インク制限つきお絵描きアプリ</title>
+  <style>
+    body { font-family: sans-serif; }
+    #canvas {
+      border: 1px solid #333;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .toolbar {
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* インクゲージ */
+    #inkBarContainer {
+      width: 200px;
+      height: 15px;
+      background: #ddd;
+      border: 1px solid #333;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    #inkBar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #4caf50, #8bc34a);
+      transition: width 0.1s linear;
+    }
+  </style>
+</head>
+<body>
+  <h1>インク制限つきお絵描きアプリ</h1>
+
+  <div class="toolbar">
+    <!-- 色選択は削除して黒固定 -->
+    <button id="refill">インク補充</button>
+
+    <div id="inkBarContainer">
+      <div id="inkBar"></div>
+    </div>
+  </div>
+
+  <canvas id="canvas" width="800" height="500"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const refillBtn = document.getElementById('refill');
+    const inkBar = document.getElementById('inkBar');
+
+    let drawing = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    // インク量（描ける長さ）
+    let maxInk = 2000;
+    let ink = maxInk;
+
+    // 線の太さ（固定）
+    const fixedLineWidth = 5;
+
+    // 距離計算
+    function distance(x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    // インクゲージ更新
+    function updateInkBar() {
+      const ratio = Math.max(0, ink / maxInk);
+      inkBar.style.width = (ratio * 100) + "%";
+    }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      if (e.touches && e.touches[0]) {
+        return {
+          x: e.touches[0].clientX - rect.left,
+          y: e.touches[0].clientY - rect.top
+        };
+      } else {
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+    }
+
+    function startDraw(e) {
+      e.preventDefault();
+      drawing = true;
+      const pos = getPos(e);
+      lastX = pos.x;
+      lastY = pos.y;
+    }
+
+    function draw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const pos = getPos(e);
+
+      // 距離を計算
+      const d = distance(lastX, lastY, pos.x, pos.y);
+
+      // インクがないなら描けない
+      if (ink <= 0) {
+        updateInkBar();
+        return;
+      }
+
+      // インク消費
+      ink -= d;
+      updateInkBar();
+
+      ctx.strokeStyle = "#000000"; // 黒固定
+      ctx.lineWidth = fixedLineWidth;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+
+      lastX = pos.x;
+      lastY = pos.y;
+    }
+
+    function endDraw(e) {
+      e && e.preventDefault();
+      drawing = false;
+    }
+
+    // マウス
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('mouseleave', endDraw);
+
+    // タッチ
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    canvas.addEventListener('touchend', endDraw, { passive: false });
+    canvas.addEventListener('touchcancel', endDraw, { passive: false });
+
+    // インク補充 → 絵もクリア
+    refillBtn.addEventListener('click', () => {
+      ink = maxInk;
+      updateInkBar();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+
+    // 初期ゲージ表示
+    updateInkBar();
+  </script>
+</body>
+</html>
